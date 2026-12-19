@@ -1,9 +1,11 @@
- 
+
 "use client";
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { supabase } from "../lib/supabase";
+import { createClient } from "../lib/supabase/client";
+
+const supabase = createClient();
 
 export default function Login() {
   const router = useRouter();
@@ -21,19 +23,24 @@ export default function Login() {
     setMensagem("");
     setCarregando(true);
 
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password: senha,
-    });
+    try {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password: senha,
+      });
 
-    if (error) {
-      setErro("E-mail ou senha inválidos. Verifique seus dados.");
+      if (error) {
+        setErro("E-mail ou senha inválidos. Verifique seus dados.");
+        setCarregando(false);
+        return;
+      }
+
+      router.replace("/");
+      router.refresh();
+    } catch {
+      setErro("Não foi possível conectar. Tente novamente.");
       setCarregando(false);
-      return;
     }
-
-    router.replace("/");
-    router.refresh();
   }
 
   async function handleRecuperarSenha() {
@@ -47,17 +54,23 @@ export default function Login() {
 
     setEnviandoRecuperacao(true);
 
-    const { error } = await supabase.auth.resetPasswordForEmail(
-      email.trim(),
-      {
-        redirectTo: `${window.location.origin}/redefinir-senha`,
-      }
-    );
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(
+        email.trim(),
+        {
+          redirectTo: `${window.location.origin}/redefinir-senha`,
+        }
+      );
 
-    if (error) {
-      setErro("Não foi possível enviar o e-mail: " + error.message);
-    } else {
-      setMensagem("Solicitação enviada! Confira sua caixa de entrada e spam.");
+      if (error) {
+        setErro("Não foi possível enviar o e-mail: " + error.message);
+      } else {
+        setMensagem(
+          "Solicitação enviada! Confira sua caixa de entrada e spam."
+        );
+      }
+    } catch {
+      setErro("Não foi possível enviar a solicitação. Tente novamente.");
     }
 
     setEnviandoRecuperacao(false);
@@ -128,9 +141,7 @@ export default function Login() {
           disabled={carregando || enviandoRecuperacao}
           className="w-full mt-5 text-blue-700 hover:underline text-sm disabled:opacity-50"
         >
-          {enviandoRecuperacao
-            ? "Enviando..."
-            : "Esqueci minha senha"}
+          {enviandoRecuperacao ? "Enviando..." : "Esqueci minha senha"}
         </button>
       </div>
     </main>

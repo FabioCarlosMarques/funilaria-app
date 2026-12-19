@@ -134,3 +134,164 @@ Resolvemos o conflito em page.tsx.
 O rebase foi concluído.
 Finalmente fizemos:
 git push origin main
+
+# 🔧 ERRO RESOLVIDO — LOGIN DO FUNILARIA APP COM SUPABASE
+
+**Data:** 19/12/2026  
+**Projeto:** Funilaria App  
+**Tecnologias:** Next.js 16, React, TypeScript e Supabase SSR  
+**Status:** 🟢 RESOLVIDO
+
+---
+
+## 🔴 1. PROBLEMA IDENTIFICADO
+
+Ao acessar o sistema pelo navegador e informar o e-mail e a senha cadastrados no Supabase, o botão de login ficava preso na mensagem:
+
+**"Entrando..."**
+
+O sistema não abria o Dashboard, mesmo utilizando os dados corretos.
+
+## 🟠 2. CAUSA DO PROBLEMA
+
+O projeto estava utilizando dois métodos diferentes para controlar a sessão do usuário:
+
+- O login antigo utilizava `@supabase/supabase-js`, armazenando a sessão no navegador.
+- O Proxy do Next.js estava configurado para verificar a autenticação por meio de cookies, utilizando `@supabase/ssr`.
+
+Como os dois métodos não estavam compartilhando a sessão corretamente, o Proxy não reconhecia o usuário autenticado.
+
+**Resultado:** o usuário tentava entrar, mas não conseguia acessar o Dashboard.
+
+## 🟡 3. SOLUÇÃO APLICADA
+
+Foi necessário padronizar as telas de autenticação para utilizar o cliente do Supabase SSR.
+
+### ETAPA 1 — Atualização da tela de Login
+
+**Arquivo:**
+
+`app/login/page.tsx`
+
+A importação antiga:
+
+```tsx
+import { supabase } from "../lib/supabase";
+```
+
+Foi substituída por:
+
+```tsx
+import { createClient } from "../lib/supabase/client";
+
+const supabase = createClient();
+```
+
+Também foi mantida a autenticação com:
+
+```tsx
+await supabase.auth.signInWithPassword({
+  email: email.trim(),
+  password: senha,
+});
+```
+
+Após a autenticação, o sistema direciona o usuário para o Dashboard:
+
+```tsx
+router.replace("/");
+router.refresh();
+```
+
+### ETAPA 2 — Atualização da tela de redefinição de senha
+
+**Arquivo:**
+
+`app/redefinir-senha/page.tsx`
+
+A importação antiga:
+
+```tsx
+import { supabase } from "../lib/supabase";
+```
+
+Foi substituída pelo mesmo cliente SSR:
+
+```tsx
+import { createClient } from "../lib/supabase/client";
+
+const supabase = createClient();
+```
+
+Foram preservadas as funcionalidades de:
+
+- Verificação do link de recuperação.
+- Conferência da nova senha.
+- Atualização da senha no Supabase.
+- Encerramento da sessão.
+- Redirecionamento para a tela de login.
+
+### ETAPA 3 — Verificação do código
+
+Após atualizar os dois arquivos, foi executado o comando:
+
+```cmd
+npx tsc --noEmit
+```
+
+🟢 **Resultado:** nenhuma mensagem de erro foi apresentada.
+
+Isso confirmou que a verificação do TypeScript foi concluída sem erros.
+
+## 🟢 4. TESTE FINAL
+
+Foi iniciado o projeto com:
+
+```cmd
+npm run dev
+```
+
+Em seguida, foi acessado o endereço:
+
+`http://localhost:3000`
+
+O teste foi realizado com o e-mail e a senha cadastrados no Supabase.
+
+**Resultado:**
+
+🟢 Login realizado com sucesso.
+
+🟢 Sessão reconhecida pelo Proxy.
+
+🟢 Redirecionamento para o Dashboard funcionando.
+
+## 🔵 5. ARQUIVOS ENVOLVIDOS
+
+| Arquivo | Função |
+|---|---|
+| `app/login/page.tsx` | Autenticação do usuário |
+| `app/redefinir-senha/page.tsx` | Recuperação e atualização de senha |
+| `app/lib/supabase/client.ts` | Cliente Supabase para o navegador |
+| `app/lib/supabase/server.ts` | Cliente Supabase para o servidor |
+| `app/lib/supabase/proxy.ts` | Atualização e verificação da sessão |
+| `proxy.ts` | Integração do Proxy com o Next.js |
+
+## 🟣 6. APRENDIZADO IMPORTANTE
+
+Quando utilizamos Supabase SSR com Next.js, é importante manter o gerenciamento da sessão compatível entre o navegador, o servidor e o Proxy.
+
+Misturar o cliente antigo com o gerenciamento de sessão por cookies pode provocar problemas de autenticação.
+
+A utilização de `createBrowserClient` do pacote `@supabase/ssr` permite que o login trabalhe com o mesmo padrão de sessão esperado pelo Proxy.
+
+## 🏁 7. CONCLUSÃO
+
+O problema de autenticação do Funilaria App foi resolvido.
+
+O login agora funciona corretamente e o usuário consegue acessar o Dashboard.
+
+**Observação:** esta correção resolveu a autenticação e o gerenciamento da sessão. A migração dos dados do Dashboard e do cadastro de veículos do `localStorage` para o banco Supabase ainda deverá ser realizada em etapas futuras.
+
+**Registro:** Erro solucionado e documentado para futuras consultas.
+
+---
