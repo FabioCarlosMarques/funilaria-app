@@ -1,73 +1,91 @@
+ 
 "use client";
 
 import { useEffect, useState } from "react";
 import Sidebar from "./components/Sidebar";
 import CardDashboard from "./components/CardDashboard";
+import { createClient } from "./lib/supabase/client";
+
+const supabase = createClient();
 
 export default function Home() {
   const [totalVeiculos, setTotalVeiculos] = useState(0);
   const [aguardandoAprovacao, setAguardandoAprovacao] = useState(0);
   const [emProducao, setEmProducao] = useState(0);
   const [emPintura, setEmPintura] = useState(0);
-  const [AguardandoPeças, setAguardandoPeças] = useState(0);
+  const [aguardandoPecas, setAguardandoPecas] = useState(0);
   const [veiculosEntregues, setVeiculosEntregues] = useState(0);
+  const [carregando, setCarregando] = useState(true);
+  const [erro, setErro] = useState("");
 
   useEffect(() => {
-    const veiculosSalvos = localStorage.getItem("veiculos");
+    async function carregarDashboard() {
+      const { data, error } = await supabase
+        .from("veiculos")
+        .select("status");
 
-    if (veiculosSalvos) {
-      const listaVeiculos = JSON.parse(veiculosSalvos);
+      if (error) {
+        setErro("Erro ao carregar os dados: " + error.message);
+        setCarregando(false);
+        return;
+      }
 
-      const veiculosNoPatio = listaVeiculos.filter(
-        (veiculo: { status: string }) => veiculo.status !== "Veículo Faturado",
+      const listaVeiculos = data ?? [];
+
+      setTotalVeiculos(
+        listaVeiculos.filter(
+          (veiculo) => veiculo.status !== "Veículo Faturado"
+        ).length
       );
 
-      setTotalVeiculos(veiculosNoPatio.length);
-
-      const veiculosEmPintura = listaVeiculos.filter(
-        (veiculo: { status: string }) => veiculo.status === "Pintura",
+      setAguardandoAprovacao(
+        listaVeiculos.filter(
+          (veiculo) => veiculo.status === "Aguardando Aprovação"
+        ).length
       );
 
-      setEmPintura(veiculosEmPintura.length);
-
-      const veiculosAguardandoPeças = listaVeiculos.filter(
-        (veiculo: { status: string }) => veiculo.status === "Aguardando Peças",
+      setEmPintura(
+        listaVeiculos.filter(
+          (veiculo) => veiculo.status === "Pintura"
+        ).length
       );
 
-      setAguardandoPeças(veiculosAguardandoPeças.length);
-
-      const veiculosAguardandoAprovacao = listaVeiculos.filter(
-        (veiculo: { status: string }) =>
-          veiculo.status === "Aguardando Aprovação",
+      setAguardandoPecas(
+        listaVeiculos.filter(
+          (veiculo) => veiculo.status === "Aguardando Peças"
+        ).length
       );
 
-      setAguardandoAprovacao(veiculosAguardandoAprovacao.length);
-
-      const listaVeiculosEntregues = listaVeiculos.filter(
-        (veiculo: { status: string }) => veiculo.status === "Veículo Faturado",
+      setVeiculosEntregues(
+        listaVeiculos.filter(
+          (veiculo) => veiculo.status === "Veículo Faturado"
+        ).length
       );
 
-      setVeiculosEntregues(listaVeiculosEntregues.length);
+      const etapasProducao = [
+        "Desmontagem",
+        "Levantamento das Peças",
+        "Aguardando Peças",
+        "Funilaria",
+        "Preparação",
+        "Pintura",
+        "Polimento",
+        "Montagem",
+        "Lavagem",
+        "Check-list Final",
+        "Entrega",
+      ];
 
-      const veiculosEmProducao = listaVeiculos.filter(
-        (veiculo: { status: string }) =>
-          [
-            "Desmontagem",
-            "Levantamento das Peças",
-            "Aguardando Peças",
-            "Funilaria",
-            "Preparação",
-            "Pintura",
-            "Polimento",
-            "Montagem",
-            "Lavagem",
-            "Check-list Final",
-            "Entrega",
-          ].includes(veiculo.status),
+      setEmProducao(
+        listaVeiculos.filter(
+          (veiculo) => etapasProducao.includes(veiculo.status ?? "")
+        ).length
       );
 
-      setEmProducao(veiculosEmProducao.length);
+      setCarregando(false);
     }
+
+    carregarDashboard();
   }, []);
 
   return (
@@ -76,6 +94,18 @@ export default function Home() {
 
       <main className="flex-1 p-8 bg-gray-100">
         <h2 className="text-3xl font-bold mb-6">Dashboard</h2>
+
+        {carregando && (
+          <p className="mb-4 text-gray-600">
+            Carregando informações...
+          </p>
+        )}
+
+        {erro && (
+          <p className="mb-4 bg-red-100 text-red-700 p-4 rounded-lg">
+            {erro}
+          </p>
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           <CardDashboard
@@ -93,11 +123,14 @@ export default function Home() {
             quantidade={emProducao}
           />
 
-          <CardDashboard titulo="Em Pintura" quantidade={emPintura} />
+          <CardDashboard
+            titulo="Em Pintura"
+            quantidade={emPintura}
+          />
 
           <CardDashboard
             titulo="Aguardando Peças"
-            quantidade={AguardandoPeças}
+            quantidade={aguardandoPecas}
           />
 
           <CardDashboard
